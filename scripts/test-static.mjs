@@ -18,7 +18,7 @@ assert.deepEqual(validateMatrixCompleteness(), []);
 assert.deepEqual(BEST_THIRD_MATRIX.EFGHIJKL, { 79: "E", 85: "J", 81: "I", 74: "F", 82: "H", 77: "G", 87: "L", 80: "K" });
 assert.deepEqual(BEST_THIRD_MATRIX.ABCDEFGH, { 79: "H", 85: "G", 81: "B", 74: "C", 82: "A", 77: "F", 87: "D", 80: "E" });
 
-const draft = makeDraft("u1", "Player 1");
+const draft = makeDraft("u1", "XM");
 draft.winnersByMatchNo = fillBracketByAlwaysPickingSideA(draft);
 assert.deepEqual(validateDraftForLock(draft), []);
 
@@ -29,9 +29,9 @@ const { actual } = saveActualResult({
   winnersByMatchNo: draft.winnersByMatchNo,
 });
 const score = calculateFinalScore(prediction, actual);
-assert.equal(score.groupStageScore.total, 400);
+assert.equal(score.groupStageScore.total, 500);
 assert.equal(score.knockoutOriginalScore.total, 500);
-assert.equal(score.finalScore, 900);
+assert.equal(score.finalScore, 1000);
 assert.deepEqual(score.invariants, []);
 
 const bracket = buildFullBracketFromWinners(GROUPS, buildThirdPlaceOrder(GROUPS), {

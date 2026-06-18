@@ -21,11 +21,11 @@ export function ImportExport({ state, setState }: { state: AppState; setState: (
         }}
       >
         <Download size={16} />
-        Export JSON
+        导出 JSON
       </button>
       <label className="secondary-button file-button">
         <Upload size={16} />
-        Import JSON
+        导入 JSON
         <input
           type="file"
           accept="application/json"

@@ -3,24 +3,25 @@ import { deriveStageSets } from "@/lib/bracket";
 import type { ActualResult, GroupLetter, Prediction, ScoreBreakdown, ScoreEvent } from "@/types/tournament";
 
 const PROGRESS_POINTS = {
-  R16: 5,
-  QF: 10,
-  SF: 18,
-  FINAL: 30,
+  R16: 2,
+  QF: 8,
+  SF: 16,
+  FINAL: 25,
 } as const;
 
 const PATH_POINTS_BY_ROUND = {
-  R32: 2,
-  R16: 4,
-  QF: 6,
+  R32: 3,
+  R16: 5,
+  QF: 7,
   SF: 10,
+  THIRD_PLACE: 4,
 } as const;
 
 type ScoreStage = keyof typeof PROGRESS_POINTS;
 
 export function scoreTeamRank(predRank: number, actualRank: number): number {
   const diff = Math.abs(predRank - actualRank);
-  if (diff === 0) return 4;
+  if (diff === 0) return 5;
   if (diff === 1) return 1;
   return 0;
 }
@@ -35,21 +36,21 @@ export function calculateFinalScore(prediction: Prediction, actual: ActualResult
   const teamRankScore = sum(["GROUP_TEAM_RANK"]);
   const topTwoIdentityScore = sum(["GROUP_TOP_TWO_IDENTITY"]);
   const groupWinnerBonusScore = sum(["GROUP_WINNER"]);
-  const bestThirdScore = sum(["BEST_THIRD_QUALIFIED", "BEST_THIRD_ELIMINATED", "BEST_THIRD_CUTLINE"]);
-  const progressScore = sum(["KO_PROGRESS_R16", "KO_PROGRESS_QF", "KO_PROGRESS_SF", "KO_PROGRESS_FINAL", "KO_CHAMPION", "KO_RUNNER_UP"]);
+  const bestThirdScore = sum(["BEST_THIRD_QUALIFIED", "BEST_THIRD_ELIMINATED", "BEST_THIRD_BEST", "BEST_THIRD_WORST_ADVANCING"]);
+  const progressScore = sum(["KO_PROGRESS_R16", "KO_PROGRESS_QF", "KO_PROGRESS_SF", "KO_PROGRESS_FINAL", "KO_CHAMPION", "KO_RUNNER_UP", "KO_THIRD_PLACE"]);
   const pathPositionScore = sum(["KO_PATH_POSITION"]);
 
   const groupTotal = teamRankScore + topTwoIdentityScore + groupWinnerBonusScore + bestThirdScore;
   const knockoutTotal = progressScore + pathPositionScore;
   const invariants: string[] = [];
 
-  if (groupTotal > 400) invariants.push(`groupStageScore exceeds 400: ${groupTotal}`);
-  if (knockoutTotal > 500) invariants.push(`knockoutOriginalScore exceeds 500: ${knockoutTotal}`);
+  if (groupTotal > 500) invariants.push(`小组赛分数超过 500: ${groupTotal}`);
+  if (knockoutTotal > 500) invariants.push(`淘汰赛分数超过 500: ${knockoutTotal}`);
   if (events.filter((event) => event.category === "GROUP").reduce((total, event) => total + event.points, 0) !== groupTotal) {
-    invariants.push("GROUP event sum does not match groupStageScore.total");
+    invariants.push("小组赛计分事件合计与小组赛总分不一致。");
   }
   if (events.filter((event) => event.category === "KNOCKOUT").reduce((total, event) => total + event.points, 0) !== knockoutTotal) {
-    invariants.push("KNOCKOUT event sum does not match knockoutOriginalScore.total");
+    invariants.push("淘汰赛计分事件合计与淘汰赛总分不一致。");
   }
 
   return {
@@ -89,11 +90,11 @@ export function scoreGroupStageEvents(prediction: Prediction, actual: ActualResu
         group,
         teamId,
         points,
-        maxPoints: 4,
+        maxPoints: 5,
         predicted: predRank,
-        actual: actualRank || "missing",
-        formula: "exact rank = 4; off by one = 1; otherwise = 0",
-        explanation: `${teamId} predicted ${rankLabel(predRank)}, actual ${actualRank ? rankLabel(actualRank) : "missing"} in Group ${group}.`,
+        actual: actualRank || "缺失",
+        formula: "排名完全正确 = 5；相差一名 = 1；其他 = 0",
+        explanation: `${teamId} 预测为第 ${predRank} 名，实际为${actualRank ? `第 ${actualRank} 名` : "缺失"}，小组 ${group}。`,
       }));
     }
 
@@ -107,12 +108,12 @@ export function scoreGroupStageEvents(prediction: Prediction, actual: ActualResu
         subject: `${group}:${teamId}:top2`,
         group,
         teamId,
-        points: hit ? 4 : 0,
-        maxPoints: 4,
+        points: hit ? 3 : 0,
+        maxPoints: 3,
         predicted: [...predTop2],
         actual: [...actualTop2],
-        formula: "predicted top-two team in actual top two = 4",
-        explanation: `${teamId} ${hit ? "finished" : "did not finish"} in the actual Group ${group} top two.`,
+        formula: "预测的前二球队实际进入小组前二 = 3",
+        explanation: `${teamId} ${hit ? "实际进入" : "没有进入"}小组 ${group} 前二。`,
       }));
     }
 
@@ -128,8 +129,8 @@ export function scoreGroupStageEvents(prediction: Prediction, actual: ActualResu
       maxPoints: 4,
       predicted: predictedWinner,
       actual: actualWinner,
-      formula: "exact group winner = 4",
-      explanation: `Group ${group} winner predicted ${predictedWinner}; actual winner ${actualWinner}.`,
+      formula: "小组第一完全正确 = 4",
+      explanation: `小组 ${group} 第一预测为 ${predictedWinner}，实际为 ${actualWinner}。`,
     }));
   }
 
@@ -145,12 +146,12 @@ export function scoreGroupStageEvents(prediction: Prediction, actual: ActualResu
       ruleId: "BEST_THIRD_QUALIFIED",
       subject: `third:${teamId}:qualified`,
       teamId,
-      points: hit ? 5 : 0,
-      maxPoints: 5,
-      predicted: "qualified",
-      actual: hit ? "qualified" : "not qualified",
-      formula: "predicted advancing third-place team actually advances = 5",
-      explanation: `${teamId} was predicted as an advancing third-place team and ${hit ? "advanced" : "did not advance"}.`,
+      points: hit ? 10 : 0,
+      maxPoints: 10,
+      predicted: "晋级",
+      actual: hit ? "晋级" : "未晋级",
+      formula: "预测晋级的小组第三实际晋级 = 10",
+      explanation: `${teamId} 被预测为晋级的小组第三，实际${hit ? "晋级" : "没有晋级"}。`,
     }));
   }
 
@@ -161,28 +162,43 @@ export function scoreGroupStageEvents(prediction: Prediction, actual: ActualResu
       ruleId: "BEST_THIRD_ELIMINATED",
       subject: `third:${teamId}:eliminated`,
       teamId,
-      points: hit ? 3 : 0,
-      maxPoints: 3,
-      predicted: "eliminated",
-      actual: hit ? "eliminated" : "qualified",
-      formula: "predicted eliminated third-place team is actually eliminated = 3",
-      explanation: `${teamId} was predicted as an eliminated third-place team and ${hit ? "was eliminated" : "advanced"}.`,
+      points: hit ? 5 : 0,
+      maxPoints: 5,
+      predicted: "淘汰",
+      actual: hit ? "淘汰" : "晋级",
+      formula: "预测淘汰的小组第三实际淘汰 = 5",
+      explanation: `${teamId} 被预测为淘汰的小组第三，实际${hit ? "被淘汰" : "晋级"}。`,
     }));
   }
 
-  const predCutline = prediction.thirdPlaceOrder[7]?.teamId;
-  const actualCutline = actual.thirdPlaceOrder[7]?.teamId;
+  const predBestThird = prediction.thirdPlaceOrder[0]?.teamId;
+  const actualBestThird = actual.thirdPlaceOrder[0]?.teamId;
   events.push(makeEvent(prediction, actual, {
     category: "GROUP",
-    ruleId: "BEST_THIRD_CUTLINE",
-    subject: "third:cutline",
-    teamId: predCutline,
-    points: predCutline && predCutline === actualCutline ? 12 : 0,
-    maxPoints: 12,
-    predicted: predCutline,
-    actual: actualCutline,
-    formula: "exact 8th-best third-place team = 12",
-    explanation: `Cutline third-place team predicted ${predCutline}; actual ${actualCutline}.`,
+    ruleId: "BEST_THIRD_BEST",
+    subject: "third:best",
+    teamId: predBestThird,
+    points: predBestThird && predBestThird === actualBestThird ? 20 : 0,
+    maxPoints: 20,
+    predicted: predBestThird,
+    actual: actualBestThird,
+    formula: "最好的小组第三完全正确 = 20",
+    explanation: `最好的小组第三预测为 ${predBestThird}，实际为 ${actualBestThird}。`,
+  }));
+
+  const predWorstAdvancingThird = prediction.thirdPlaceOrder[7]?.teamId;
+  const actualWorstAdvancingThird = actual.thirdPlaceOrder[7]?.teamId;
+  events.push(makeEvent(prediction, actual, {
+    category: "GROUP",
+    ruleId: "BEST_THIRD_WORST_ADVANCING",
+    subject: "third:worst-advancing",
+    teamId: predWorstAdvancingThird,
+    points: predWorstAdvancingThird && predWorstAdvancingThird === actualWorstAdvancingThird ? 20 : 0,
+    maxPoints: 20,
+    predicted: predWorstAdvancingThird,
+    actual: actualWorstAdvancingThird,
+    formula: "最后一个晋级的小组第三完全正确 = 20",
+    explanation: `最后一个晋级的小组第三预测为 ${predWorstAdvancingThird}，实际为 ${actualWorstAdvancingThird}。`,
   }));
 
   return events;
@@ -204,9 +220,9 @@ export function scoreKnockoutOriginalEvents(prediction: Prediction, actual: Actu
         points: hit ? PROGRESS_POINTS[stage] : 0,
         maxPoints: PROGRESS_POINTS[stage],
         predicted: stage,
-        actual: hit ? stage : "not reached",
-        formula: `predicted team reaches ${stage} and actually reaches ${stage} = ${PROGRESS_POINTS[stage]}`,
-        explanation: `${teamId} was predicted to reach ${stage} and ${hit ? "did" : "did not"}.`,
+        actual: hit ? stage : "未达成",
+        formula: `预测球队进入 ${stage} 且实际进入 ${stage} = ${PROGRESS_POINTS[stage]}`,
+        explanation: `${teamId} 被预测进入 ${stage}，实际${hit ? "达成" : "没有达成"}。`,
       }));
     }
   }
@@ -217,12 +233,12 @@ export function scoreKnockoutOriginalEvents(prediction: Prediction, actual: Actu
     ruleId: "KO_CHAMPION",
     subject: "champion",
     teamId: predStages.CHAMPION,
-    points: championHit ? 70 : 0,
-    maxPoints: 70,
+    points: championHit ? 75 : 0,
+    maxPoints: 75,
     predicted: predStages.CHAMPION,
     actual: actualStages.CHAMPION,
-    formula: "exact champion = 70",
-    explanation: `Champion predicted ${predStages.CHAMPION}; actual ${actualStages.CHAMPION}.`,
+    formula: "冠军完全正确 = 75",
+    explanation: `冠军预测为 ${predStages.CHAMPION}，实际为 ${actualStages.CHAMPION}。`,
   }));
 
   const runnerUpHit = Boolean(predStages.RUNNER_UP && predStages.RUNNER_UP === actualStages.RUNNER_UP);
@@ -231,16 +247,30 @@ export function scoreKnockoutOriginalEvents(prediction: Prediction, actual: Actu
     ruleId: "KO_RUNNER_UP",
     subject: "runnerUp",
     teamId: predStages.RUNNER_UP,
-    points: runnerUpHit ? 30 : 0,
-    maxPoints: 30,
+    points: runnerUpHit ? 35 : 0,
+    maxPoints: 35,
     predicted: predStages.RUNNER_UP,
     actual: actualStages.RUNNER_UP,
-    formula: "exact runner-up = 30",
-    explanation: `Runner-up predicted ${predStages.RUNNER_UP}; actual ${actualStages.RUNNER_UP}.`,
+    formula: "亚军完全正确 = 35",
+    explanation: `亚军预测为 ${predStages.RUNNER_UP}，实际为 ${actualStages.RUNNER_UP}。`,
+  }));
+
+  const thirdPlaceHit = Boolean(predStages.THIRD_PLACE && predStages.THIRD_PLACE === actualStages.THIRD_PLACE);
+  events.push(makeEvent(prediction, actual, {
+    category: "KNOCKOUT",
+    ruleId: "KO_THIRD_PLACE",
+    subject: "thirdPlace",
+    teamId: predStages.THIRD_PLACE,
+    points: thirdPlaceHit ? 40 : 0,
+    maxPoints: 40,
+    predicted: predStages.THIRD_PLACE,
+    actual: actualStages.THIRD_PLACE,
+    formula: "季军完全正确 = 40",
+    explanation: `季军预测为 ${predStages.THIRD_PLACE}，实际为 ${actualStages.THIRD_PLACE}。`,
   }));
 
   for (const predMatch of Object.values(prediction.resolvedBracketSnapshot.matches)) {
-    if (!["R32", "R16", "QF", "SF"].includes(predMatch.round)) continue;
+    if (!["R32", "R16", "QF", "SF", "THIRD_PLACE"].includes(predMatch.round)) continue;
     const actualMatch = actual.resolvedBracketSnapshot.matches[predMatch.matchNo];
     const predWinner = predMatch.predictedWinner;
     const actualWinner = actualMatch?.actualWinner ?? actualMatch?.predictedWinner;
@@ -256,9 +286,9 @@ export function scoreKnockoutOriginalEvents(prediction: Prediction, actual: Actu
       points: hit ? pointsPerHit : 0,
       maxPoints: pointsPerHit,
       predicted: predWinner,
-      actual: actualWinner ?? "missing",
-      formula: `correct winner in exact ${predMatch.round} match position = ${pointsPerHit}`,
-      explanation: `M${predMatch.matchNo} predicted winner ${predWinner}; actual winner ${actualWinner ?? "missing"}.`,
+      actual: actualWinner ?? "缺失",
+      formula: `对应场次胜者正确 = ${pointsPerHit}`,
+      explanation: `M${predMatch.matchNo} 胜者预测为 ${predWinner}，实际为 ${actualWinner ?? "缺失"}。`,
     }));
   }
 
@@ -303,9 +333,3 @@ function makeEvent(
   };
 }
 
-function rankLabel(rank: number): string {
-  if (rank === 1) return "1st";
-  if (rank === 2) return "2nd";
-  if (rank === 3) return "3rd";
-  return `${rank}th`;
-}

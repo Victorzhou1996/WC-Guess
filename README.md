@@ -35,9 +35,9 @@ You can also open `index.html` directly in Safari/Finder. The direct-file mode u
   - actual knockout winners
   - versioned result corrections
 - Leaderboard:
-  - group stage score out of 400
+  - group stage score out of 500
   - knockout original score out of 500
-  - MVP total out of 900
+  - MVP total out of 1000
   - expandable ScoreEvent explanations
 - Static FIFA 2026 Annex C third-place matrix with all 495 rows.
 - Dark dashboard UI with consistent circular SVG flags from FlagCDN. If the network is unavailable, team codes remain visible.

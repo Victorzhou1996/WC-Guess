@@ -30,7 +30,7 @@ Missing matrix rows fail loudly.
 - R16: M89-M96.
 - QF: M97-M100.
 - SF: M101-M102.
-- Third-place: M103, display only.
+- Third-place: M103, predicted and scored.
 - Final: M104.
 
 Changing any earlier winner clears downstream picks so illegal bracket states are not silently kept.

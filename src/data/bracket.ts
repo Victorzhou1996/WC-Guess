@@ -80,4 +80,4 @@ export const KNOCKOUT_TEMPLATES: MatchTemplate[] = [
   FINAL_MATCH,
 ];
 
-export const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.filter((match) => match.matchNo !== 103).map((match) => match.matchNo);
+export const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.map((match) => match.matchNo);

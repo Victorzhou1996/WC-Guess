@@ -121,7 +121,7 @@ const TEAM_FLAG_CODES = {
 };
 
 const DATA_VERSIONS = {
-  rulesetVersion: "mvp-2026-base-900-v1",
+  rulesetVersion: "mvp-2026-base-1000-v1",
   teamsVersion: "2026-groups-from-spec-v1",
   bracketTemplateVersion: "fifa-2026-match-template-v1",
   thirdPlaceMatrixVersion: "annex-c-static-v1",
@@ -169,7 +169,7 @@ const KNOCKOUT_TEMPLATES = [
   { matchNo: 104, round: "FINAL", sideA: { type: "winnerOf", matchNo: 101 }, sideB: { type: "winnerOf", matchNo: 102 } },
 ];
 
-const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.filter((match) => match.matchNo !== 103).map((match) => match.matchNo);
+const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.map((match) => match.matchNo);
 
 
 /* src/static/thirdPlaceMatrix.js */
@@ -675,14 +675,14 @@ const BEST_THIRD_MATRIX = {
 
 /* src/static/core.js */
 
-const PROGRESS_POINTS = { R16: 5, QF: 10, SF: 18, FINAL: 30 };
-const PATH_POINTS_BY_ROUND = { R32: 2, R16: 4, QF: 6, SF: 10 };
+const PROGRESS_POINTS = { R16: 2, QF: 8, SF: 16, FINAL: 25 };
+const PATH_POINTS_BY_ROUND = { R32: 3, R16: 5, QF: 7, SF: 10, THIRD_PLACE: 4 };
 
 const DEFAULT_USERS = [
-  { id: "u1", displayName: "Player 1" },
-  { id: "u2", displayName: "Player 2" },
-  { id: "u3", displayName: "Player 3" },
-  { id: "u4", displayName: "Player 4" },
+  { id: "u1", displayName: "XM" },
+  { id: "u2", displayName: "DF" },
+  { id: "u3", displayName: "GW" },
+  { id: "u4", displayName: "LD" },
 ];
 
 function createInitialState() {
@@ -736,7 +736,7 @@ function getAdvancingThirdGroupsKey(thirdPlaceOrder) {
 function getThirdAssignment(thirdPlaceOrder) {
   const key = getAdvancingThirdGroupsKey(thirdPlaceOrder);
   const assignment = BEST_THIRD_MATRIX[key];
-  if (!assignment) throw new Error(`Missing third-place matrix for ${key}`);
+  if (!assignment) throw new Error(`缺少 ${key} 对应的小组第三矩阵。`);
   return assignment;
 }
 
@@ -764,7 +764,8 @@ function buildFullBracketFromWinners(groupRankings, thirdPlaceOrder, winnersByMa
   const final = matches[104];
   const champion = winnersByMatchNo[104];
   const runnerUp = champion && final ? (final.sideA === champion ? final.sideB : final.sideA) : undefined;
-  return { matches, champion, runnerUp };
+  const thirdPlace = winnersByMatchNo[103];
+  return { matches, champion, runnerUp, thirdPlace };
 }
 
 function resolveSlot(slot, groupRankings, thirdAssignment, matches) {
@@ -808,11 +809,11 @@ function getDownstreamMatchNos(matchNo) {
 function validateMatrixCompleteness() {
   const errors = [];
   const keys = Object.keys(BEST_THIRD_MATRIX);
-  if (keys.length !== 495) errors.push(`BEST_THIRD_MATRIX has ${keys.length} rows, expected 495.`);
+  if (keys.length !== 495) errors.push(`小组第三矩阵共有 ${keys.length} 行，应为 495 行。`);
   for (const [key, assignment] of Object.entries(BEST_THIRD_MATRIX)) {
-    if (!/^[A-L]{8}$/.test(key)) errors.push(`Invalid matrix key ${key}.`);
-    if (key !== [...key].sort().join("")) errors.push(`Matrix key ${key} must be sorted.`);
-    for (const matchNo of THIRD_ASSIGNMENT_MATCHES) if (!assignment[matchNo]) errors.push(`${key} missing M${matchNo}.`);
+    if (!/^[A-L]{8}$/.test(key)) errors.push(`小组第三矩阵键 ${key} 无效。`);
+    if (key !== [...key].sort().join("")) errors.push(`小组第三矩阵键 ${key} 必须排序。`);
+    for (const matchNo of THIRD_ASSIGNMENT_MATCHES) if (!assignment[matchNo]) errors.push(`${key} 缺少 M${matchNo} 分配。`);
   }
   return errors;
 }
@@ -823,32 +824,32 @@ function validateGroupRankings(groupRankings) {
     const ranking = groupRankings[group];
     const expected = GROUPS[group];
     if (!ranking || ranking.length !== 4) {
-      errors.push(`Group ${group} must contain exactly 4 teams.`);
+      errors.push(`小组 ${group} 必须正好包含 4 支球队。`);
       continue;
     }
     const unique = new Set(ranking);
-    if (unique.size !== 4) errors.push(`Group ${group} contains duplicate teams.`);
-    if (!expected.every((teamId) => unique.has(teamId))) errors.push(`Group ${group} must contain ${expected.join(", ")}.`);
+    if (unique.size !== 4) errors.push(`小组 ${group} 有重复球队。`);
+    if (!expected.every((teamId) => unique.has(teamId))) errors.push(`小组 ${group} 必须包含 ${expected.join(", ")}。`);
   }
   return errors;
 }
 
 function validateThirdPlaceOrder(groupRankings, thirdPlaceOrder) {
   const errors = [];
-  if (thirdPlaceOrder.length !== 12) errors.push("Third-place order must contain 12 teams.");
+  if (thirdPlaceOrder.length !== 12) errors.push("小组第三顺序必须包含 12 支球队。");
   const groups = new Set();
   const teams = new Set();
   for (const entry of thirdPlaceOrder) {
-    if (groups.has(entry.group)) errors.push(`Third-place order duplicates Group ${entry.group}.`);
-    if (teams.has(entry.teamId)) errors.push(`Third-place order duplicates ${entry.teamId}.`);
+    if (groups.has(entry.group)) errors.push(`小组第三顺序重复了小组 ${entry.group}。`);
+    if (teams.has(entry.teamId)) errors.push(`小组第三顺序重复了 ${entry.teamId}。`);
     groups.add(entry.group);
     teams.add(entry.teamId);
     if (groupRankings[entry.group]?.[2] !== entry.teamId) {
-      errors.push(`Third-place entry ${entry.group}/${entry.teamId} does not match predicted third-place team.`);
+      errors.push(`小组第三条目 ${entry.group}/${entry.teamId} 与该组当前第三名不一致。`);
     }
   }
   const key = getAdvancingThirdGroupsKey(thirdPlaceOrder);
-  if (key.length === 8 && !BEST_THIRD_MATRIX[key]) errors.push(`Missing third-place matrix for ${key}.`);
+  if (key.length === 8 && !BEST_THIRD_MATRIX[key]) errors.push(`缺少 ${key} 对应的小组第三矩阵。`);
   return errors;
 }
 
@@ -859,8 +860,8 @@ function validateDraftForLock(draft) {
   for (const matchNo of SCORING_MATCH_NOS) {
     const winner = draft.winnersByMatchNo[matchNo];
     const match = bracket.matches[matchNo];
-    if (!winner) errors.push(`M${matchNo} is missing a winner.`);
-    if (winner && winner !== match.sideA && winner !== match.sideB) errors.push(`M${matchNo}: ${winner} is not in ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"}.`);
+    if (!winner) errors.push(`M${matchNo} 缺少预测胜者。`);
+    if (winner && winner !== match.sideA && winner !== match.sideB) errors.push(`M${matchNo}: ${winner} 不在 ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"} 中。`);
   }
   return errors;
 }
@@ -920,15 +921,15 @@ function validateActualResult(actual) {
   const bracket = buildFullBracketFromWinners(actual.groupRankings, actual.thirdPlaceOrder, actual.winnersByMatchNo);
   for (const [matchNo, winner] of Object.entries(actual.winnersByMatchNo)) {
     const match = bracket.matches[matchNo];
-    if (!match) errors.push(`M${matchNo} is not a known match.`);
-    else if (winner !== match.sideA && winner !== match.sideB) errors.push(`M${matchNo}: ${winner} is not in ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"}.`);
+    if (!match) errors.push(`M${matchNo} 不是已知比赛。`);
+    else if (winner !== match.sideA && winner !== match.sideB) errors.push(`M${matchNo}: ${winner} 不在 ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"} 中。`);
   }
   return errors;
 }
 
 function scoreTeamRank(predRank, actualRank) {
   const diff = Math.abs(predRank - actualRank);
-  if (diff === 0) return 4;
+  if (diff === 0) return 5;
   if (diff === 1) return 1;
   return 0;
 }
@@ -939,14 +940,14 @@ function calculateFinalScore(prediction, actual) {
   const teamRankScore = sum(["GROUP_TEAM_RANK"]);
   const topTwoIdentityScore = sum(["GROUP_TOP_TWO_IDENTITY"]);
   const groupWinnerBonusScore = sum(["GROUP_WINNER"]);
-  const bestThirdScore = sum(["BEST_THIRD_QUALIFIED", "BEST_THIRD_ELIMINATED", "BEST_THIRD_CUTLINE"]);
-  const progressScore = sum(["KO_PROGRESS_R16", "KO_PROGRESS_QF", "KO_PROGRESS_SF", "KO_PROGRESS_FINAL", "KO_CHAMPION", "KO_RUNNER_UP"]);
+  const bestThirdScore = sum(["BEST_THIRD_QUALIFIED", "BEST_THIRD_ELIMINATED", "BEST_THIRD_BEST", "BEST_THIRD_WORST_ADVANCING"]);
+  const progressScore = sum(["KO_PROGRESS_R16", "KO_PROGRESS_QF", "KO_PROGRESS_SF", "KO_PROGRESS_FINAL", "KO_CHAMPION", "KO_RUNNER_UP", "KO_THIRD_PLACE"]);
   const pathPositionScore = sum(["KO_PATH_POSITION"]);
   const groupTotal = teamRankScore + topTwoIdentityScore + groupWinnerBonusScore + bestThirdScore;
   const knockoutTotal = progressScore + pathPositionScore;
   const invariants = [];
-  if (groupTotal > 400) invariants.push(`groupStageScore exceeds 400: ${groupTotal}`);
-  if (knockoutTotal > 500) invariants.push(`knockoutOriginalScore exceeds 500: ${knockoutTotal}`);
+  if (groupTotal > 500) invariants.push(`小组赛分数超过 500: ${groupTotal}`);
+  if (knockoutTotal > 500) invariants.push(`淘汰赛分数超过 500: ${knockoutTotal}`);
   return {
     userId: prediction.userId,
     displayName: prediction.displayName,
@@ -966,27 +967,30 @@ function scoreGroupStageEvents(prediction, actual) {
       const predRank = prediction.groupRankings[group].indexOf(teamId) + 1;
       const actualRank = actual.groupRankings[group].indexOf(teamId) + 1;
       const points = actualRank > 0 ? scoreTeamRank(predRank, actualRank) : 0;
-      events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_TEAM_RANK", `${group}:${teamId}:rank`, points, 4, `${teamId} predicted ${predRank}, actual ${actualRank || "missing"} in Group ${group}.`));
+      events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_TEAM_RANK", `${group}:${teamId}:rank`, points, 5, `${teamId} 预测为第 ${predRank} 名，实际为${actualRank ? `第 ${actualRank} 名` : "缺失"}，小组 ${group}。`));
     }
     const predTop2 = new Set(prediction.groupRankings[group].slice(0, 2));
     const actualTop2 = new Set(actual.groupRankings[group].slice(0, 2));
     for (const teamId of predTop2) {
       const hit = actualTop2.has(teamId);
-      events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_TOP_TWO_IDENTITY", `${group}:${teamId}:top2`, hit ? 4 : 0, 4, `${teamId} ${hit ? "finished" : "did not finish"} in Group ${group} top two.`));
+      events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_TOP_TWO_IDENTITY", `${group}:${teamId}:top2`, hit ? 3 : 0, 3, `${teamId} ${hit ? "实际进入" : "没有进入"}小组 ${group} 前二。`));
     }
     const predictedWinner = prediction.groupRankings[group][0];
     const actualWinner = actual.groupRankings[group][0];
-    events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_WINNER", `${group}:winner`, predictedWinner === actualWinner ? 4 : 0, 4, `Group ${group} winner predicted ${predictedWinner}; actual ${actualWinner}.`));
+    events.push(scoreEvent(prediction, actual, "GROUP", "GROUP_WINNER", `${group}:winner`, predictedWinner === actualWinner ? 4 : 0, 4, `小组 ${group} 第一预测为 ${predictedWinner}，实际为 ${actualWinner}。`));
   }
   const predQualified = new Set(prediction.thirdPlaceOrder.slice(0, 8).map((entry) => entry.teamId));
   const actualQualified = new Set(actual.thirdPlaceOrder.slice(0, 8).map((entry) => entry.teamId));
   const predEliminated = new Set(prediction.thirdPlaceOrder.slice(8).map((entry) => entry.teamId));
   const actualEliminated = new Set(actual.thirdPlaceOrder.slice(8).map((entry) => entry.teamId));
-  for (const teamId of predQualified) events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_QUALIFIED", `third:${teamId}:qualified`, actualQualified.has(teamId) ? 5 : 0, 5, `${teamId} predicted to advance as third-place team.`));
-  for (const teamId of predEliminated) events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_ELIMINATED", `third:${teamId}:eliminated`, actualEliminated.has(teamId) ? 3 : 0, 3, `${teamId} predicted to be eliminated as third-place team.`));
-  const predCutline = prediction.thirdPlaceOrder[7]?.teamId;
-  const actualCutline = actual.thirdPlaceOrder[7]?.teamId;
-  events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_CUTLINE", "third:cutline", predCutline === actualCutline ? 12 : 0, 12, `Cutline third-place team predicted ${predCutline}; actual ${actualCutline}.`));
+  for (const teamId of predQualified) events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_QUALIFIED", `third:${teamId}:qualified`, actualQualified.has(teamId) ? 10 : 0, 10, `${teamId} 被预测为晋级的小组第三，实际${actualQualified.has(teamId) ? "晋级" : "没有晋级"}。`));
+  for (const teamId of predEliminated) events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_ELIMINATED", `third:${teamId}:eliminated`, actualEliminated.has(teamId) ? 5 : 0, 5, `${teamId} 被预测为淘汰的小组第三，实际${actualEliminated.has(teamId) ? "被淘汰" : "晋级"}。`));
+  const predBestThird = prediction.thirdPlaceOrder[0]?.teamId;
+  const actualBestThird = actual.thirdPlaceOrder[0]?.teamId;
+  events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_BEST", "third:best", predBestThird === actualBestThird ? 20 : 0, 20, `最好的小组第三预测为 ${predBestThird}，实际为 ${actualBestThird}。`));
+  const predWorstAdvancingThird = prediction.thirdPlaceOrder[7]?.teamId;
+  const actualWorstAdvancingThird = actual.thirdPlaceOrder[7]?.teamId;
+  events.push(scoreEvent(prediction, actual, "GROUP", "BEST_THIRD_WORST_ADVANCING", "third:worst-advancing", predWorstAdvancingThird === actualWorstAdvancingThird ? 20 : 0, 20, `最后一个晋级的小组第三预测为 ${predWorstAdvancingThird}，实际为 ${actualWorstAdvancingThird}。`));
   return events;
 }
 
@@ -997,17 +1001,18 @@ function scoreKnockoutEvents(prediction, actual) {
   for (const stage of ["R16", "QF", "SF", "FINAL"]) {
     for (const teamId of predStages[stage]) {
       const hit = actualStages[stage].has(teamId);
-      events.push(scoreEvent(prediction, actual, "KNOCKOUT", `KO_PROGRESS_${stage}`, `${stage}:${teamId}`, hit ? PROGRESS_POINTS[stage] : 0, PROGRESS_POINTS[stage], `${teamId} predicted to reach ${stage} and ${hit ? "did" : "did not"}.`));
+      events.push(scoreEvent(prediction, actual, "KNOCKOUT", `KO_PROGRESS_${stage}`, `${stage}:${teamId}`, hit ? PROGRESS_POINTS[stage] : 0, PROGRESS_POINTS[stage], `${teamId} 被预测进入 ${stage}，实际${hit ? "达成" : "没有达成"}。`));
     }
   }
-  events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_CHAMPION", "champion", predStages.CHAMPION === actualStages.CHAMPION ? 70 : 0, 70, `Champion predicted ${predStages.CHAMPION}; actual ${actualStages.CHAMPION}.`));
-  events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_RUNNER_UP", "runnerUp", predStages.RUNNER_UP === actualStages.RUNNER_UP ? 30 : 0, 30, `Runner-up predicted ${predStages.RUNNER_UP}; actual ${actualStages.RUNNER_UP}.`));
+  events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_CHAMPION", "champion", predStages.CHAMPION === actualStages.CHAMPION ? 75 : 0, 75, `冠军预测为 ${predStages.CHAMPION}，实际为 ${actualStages.CHAMPION}。`));
+  events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_RUNNER_UP", "runnerUp", predStages.RUNNER_UP === actualStages.RUNNER_UP ? 35 : 0, 35, `亚军预测为 ${predStages.RUNNER_UP}，实际为 ${actualStages.RUNNER_UP}。`));
+  events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_THIRD_PLACE", "thirdPlace", predStages.THIRD_PLACE === actualStages.THIRD_PLACE ? 40 : 0, 40, `季军预测为 ${predStages.THIRD_PLACE}，实际为 ${actualStages.THIRD_PLACE}。`));
   for (const predMatch of Object.values(prediction.resolvedBracketSnapshot.matches)) {
     if (!PATH_POINTS_BY_ROUND[predMatch.round]) continue;
     const actualMatch = actual.resolvedBracketSnapshot.matches[predMatch.matchNo];
     const actualWinner = actualMatch?.actualWinner ?? actualMatch?.predictedWinner;
     const hit = predMatch.predictedWinner && predMatch.predictedWinner === actualWinner;
-    events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_PATH_POSITION", `M${predMatch.matchNo}`, hit ? PATH_POINTS_BY_ROUND[predMatch.round] : 0, PATH_POINTS_BY_ROUND[predMatch.round], `M${predMatch.matchNo} predicted ${predMatch.predictedWinner}; actual ${actualWinner ?? "missing"}.`));
+    events.push(scoreEvent(prediction, actual, "KNOCKOUT", "KO_PATH_POSITION", `M${predMatch.matchNo}`, hit ? PATH_POINTS_BY_ROUND[predMatch.round] : 0, PATH_POINTS_BY_ROUND[predMatch.round], `M${predMatch.matchNo} 胜者预测为 ${predMatch.predictedWinner}，实际为 ${actualWinner ?? "缺失"}。`));
   }
   return events;
 }
@@ -1017,6 +1022,7 @@ function deriveStageSets(bracket) {
   const champion = bracket.matches[104]?.predictedWinner ?? bracket.matches[104]?.actualWinner ?? bracket.champion;
   const final = bracket.matches[104];
   const runnerUp = bracket.runnerUp ?? (champion && final ? (final.sideA === champion ? final.sideB : final.sideA) : undefined);
+  const thirdPlace = bracket.matches[103]?.predictedWinner ?? bracket.matches[103]?.actualWinner ?? bracket.thirdPlace;
   return {
     R16: winners(range(73, 88)),
     QF: winners(range(89, 96)),
@@ -1024,6 +1030,7 @@ function deriveStageSets(bracket) {
     FINAL: winners([101, 102]),
     CHAMPION: champion,
     RUNNER_UP: runnerUp,
+    THIRD_PLACE: thirdPlace,
   };
 }
 
@@ -1092,9 +1099,16 @@ function stableHash(value) {
 /* src/static/app.js */
 
 const STORAGE_KEY = "world-cup-2026-predictor-state-v1";
+const LEGACY_DEFAULT_DISPLAY_NAMES = {
+  u1: "Player 1",
+  u2: "Player 2",
+  u3: "Player 3",
+  u4: "Player 4",
+};
 let state = loadState();
-let route = "home";
+let route = "prediction";
 let activeUserId = state.users[0]?.id ?? "u1";
+let bracketLineFrame = 0;
 let adminDraft = state.actualResult
   ? structuredClone(state.actualResult)
   : {
@@ -1120,28 +1134,32 @@ function render() {
   if (route === "prediction") app.innerHTML = renderPrediction();
   else if (route === "admin") app.innerHTML = renderAdmin();
   else if (route === "leaderboard") app.innerHTML = renderLeaderboard();
+  else if (route === "rules") app.innerHTML = renderRules();
   else app.innerHTML = renderHome();
   bindCommon();
   if (route === "prediction") bindPrediction();
   if (route === "admin") bindAdmin();
+  scheduleBracketLinePositioning();
 }
+
+window.addEventListener("resize", scheduleBracketLinePositioning);
 
 function renderHome() {
   return `
     <div class="page-shell">
       <section class="hero-panel">
-        <div class="hero-kicker"><span class="live-dot"></span> Local MVP · 4 players · base score 900</div>
-        <h1>2026 World Cup prediction control room</h1>
-        <p class="hero-copy">Lock four friend-group brackets, enter official results, and audit every point from a dark, match-night dashboard.</p>
+        <div class="hero-kicker"><span class="live-dot"></span> 本地 MVP · 4 名玩家 · 满分 1000</div>
+        <h1>2026 世界杯预测控制台</h1>
+        <p class="hero-copy">提交四名玩家的锁定预测，录入真实赛果，并在排行榜里查看每一分的来源。</p>
         <div class="hero-actions">
-          <button class="primary-button" data-route-jump="prediction" type="button">Start predictions</button>
-          <button class="secondary-button" data-route-jump="leaderboard" type="button">View leaderboard</button>
+          <button class="primary-button" data-route-jump="prediction" type="button">开始预测</button>
+          <button class="secondary-button" data-route-jump="leaderboard" type="button">查看排行榜</button>
         </div>
       </section>
       <section class="feature-grid">
-        <article><h2>Locked snapshots</h2><p>Each prediction stores original inputs, generated bracket, version data, and a stable hash.</p></article>
-        <article><h2>Local storage</h2><p>Everything stays in this browser, with JSON export/import for backup.</p></article>
-        <article><h2>Explainable scoring</h2><p>Group 400 and knockout 500 are aggregated from auditable ScoreEvent rows.</p></article>
+        <article><h2>锁定快照</h2><p>每次锁定都会保存原始输入、生成后的淘汰赛路径、版本信息和稳定哈希。</p></article>
+        <article><h2>本地保存</h2><p>数据保存在当前浏览器里，可以用 JSON 导出和导入做备份。</p></article>
+        <article><h2>可追溯计分</h2><p>小组赛 500 分和淘汰赛 500 分都会拆成可查看的计分事件。</p></article>
       </section>
     </div>
   `;
@@ -1153,10 +1171,10 @@ function renderPrediction() {
   const bracket = buildFullBracketFromWinners(draft.groupRankings, draft.thirdPlaceOrder, draft.winnersByMatchNo);
   return `
     <div class="page-shell">
-      ${renderPageTitle("Prediction entry", "Submit and lock predictions", "Use one tab per player. Changing group or third-place order clears downstream knockout picks so the bracket stays legal.")}
+      ${renderPageTitle("预测提交", "提交并锁定预测", "每名玩家使用一个标签页。调整小组排名或小组第三顺序后，后续淘汰赛选择会自动清空，保证路径合法。")}
       ${renderUserTabs()}
       <section class="panel compact-panel">
-        <h2>Player names</h2>
+        <h2>玩家名字</h2>
         <div class="name-grid">
           ${state.users
             .map(
@@ -1169,25 +1187,25 @@ function renderPrediction() {
             .join("")}
         </div>
       </section>
-      ${locked ? `<div class="notice">Locked version ${locked.version}, hash ${locked.predictionHash}. Locking again before the deadline creates a new immutable version.</div>` : ""}
+      ${locked ? `<div class="notice">已锁定第 ${locked.version} 版，哈希 ${locked.predictionHash}。截止前再次锁定会生成新的不可变版本。</div>` : ""}
       <div id="errors"></div>
       <section class="panel">
-        <h2>1. Group rankings and best third-place order</h2>
+        <h2>1. 小组排名和最佳小组第三顺序</h2>
         <div class="group-stage-board">
           <div class="group-grid">${GROUP_LETTERS.map((group) => renderGroupCard(draft.groupRankings, group, "pred-group")).join("")}</div>
           <section class="third-place-board">
-            <h3>Best third-place order</h3>
+            <h3>最佳小组第三顺序</h3>
             ${renderThirdList(draft.thirdPlaceOrder, "pred-third")}
           </section>
         </div>
       </section>
       <section class="panel">
-        <h2>2. Knockout bracket</h2>
+        <h2>2. 淘汰赛和三四名决赛</h2>
         ${renderBracket(bracket, draft.winnersByMatchNo, "pred-winner")}
       </section>
       <div class="actions">
-        <button class="secondary-button" type="button" id="save-draft">Save draft</button>
-        <button class="primary-button" type="button" id="lock-prediction">Lock prediction</button>
+        <button class="secondary-button" type="button" id="save-draft">保存草稿</button>
+        <button class="primary-button" type="button" id="lock-prediction">提交并锁定预测</button>
       </div>
     </div>
   `;
@@ -1197,29 +1215,29 @@ function renderAdmin() {
   const bracket = buildFullBracketFromWinners(adminDraft.groupRankings, adminDraft.thirdPlaceOrder, adminDraft.winnersByMatchNo);
   return `
     <div class="page-shell">
-      ${renderPageTitle("Admin results", "Enter actual results", "Record official rankings, strict third-place order, and knockout winners. Each save creates a result version.")}
-      ${state.actualResult ? `<div class="notice">Current actual version ${state.actualResult.version}, hash ${state.actualResult.resultHash}.</div>` : ""}
+      ${renderPageTitle("赛果录入", "录入真实赛果", "录入官方小组排名、严格的小组第三顺序，以及淘汰赛和三四名决赛胜者。每次保存都会生成一个赛果版本。")}
+      ${state.actualResult ? `<div class="notice">当前真实赛果第 ${state.actualResult.version} 版，哈希 ${state.actualResult.resultHash}。</div>` : ""}
       <div id="errors"></div>
       <section class="panel">
-        <h2>Official group rankings and third-place order</h2>
+        <h2>官方小组排名和小组第三顺序</h2>
         <div class="group-stage-board">
           <div class="group-grid">${GROUP_LETTERS.map((group) => renderGroupCard(adminDraft.groupRankings, group, "admin-group")).join("")}</div>
           <section class="third-place-board">
-            <h3>Best third-place order</h3>
+            <h3>最佳小组第三顺序</h3>
             ${renderThirdList(adminDraft.thirdPlaceOrder, "admin-third")}
           </section>
         </div>
       </section>
       <section class="panel">
-        <h2>Actual knockout winners</h2>
+        <h2>真实淘汰赛胜者</h2>
         ${renderBracket(bracket, adminDraft.winnersByMatchNo, "admin-winner")}
       </section>
       <section class="panel">
-        <h2>Correction note</h2>
-        <textarea id="correction-reason" placeholder="Optional result entry or correction reason">${escapeHtml(adminDraft.correctionReason ?? "")}</textarea>
+        <h2>更正备注</h2>
+        <textarea id="correction-reason" placeholder="可选：记录本次录入或更正原因">${escapeHtml(adminDraft.correctionReason ?? "")}</textarea>
         <div class="actions">
-          <button class="secondary-button" type="button" id="clear-admin-winners">Clear winners</button>
-          <button class="primary-button" type="button" id="save-actual">Save actual version</button>
+          <button class="secondary-button" type="button" id="clear-admin-winners">清空胜者</button>
+          <button class="primary-button" type="button" id="save-actual">保存真实赛果版本</button>
         </div>
       </section>
     </div>
@@ -1231,13 +1249,13 @@ function renderLeaderboard() {
   const leaderboard = buildLeaderboard(predictions, state.actualResult);
   return `
     <div class="page-shell">
-      ${renderPageTitle("Leaderboard", "Scores and breakdown", "Final MVP score is group stage plus original knockout score. Bonus, betting and buy-in remain zero.")}
-      ${!state.actualResult ? `<div class="notice">No actual result has been saved yet. Use Admin to enter results before scoring.</div>` : ""}
-      ${predictions.length === 0 ? `<div class="notice">No locked predictions yet.</div>` : ""}
+      ${renderPageTitle("排行榜", "分数和明细", "最终得分由小组赛和淘汰赛组成。本版本不计算额外奖金、下注或买入。")}
+      ${!state.actualResult ? `<div class="notice">还没有保存真实赛果。请先到“录入赛果”页面保存赛果后再计分。</div>` : ""}
+      ${predictions.length === 0 ? `<div class="notice">还没有锁定预测。</div>` : ""}
       <section class="score-grid">
-        <article class="score-card"><span class="badge">locked predictions</span><div class="score-number">${predictions.length}/4</div></article>
-        <article class="score-card"><span class="badge">actual versions</span><div class="score-number">${state.actualResultVersions.length}</div></article>
-        <article class="score-card"><span class="badge">MVP max</span><div class="score-number">900</div></article>
+        <article class="score-card"><span class="badge">已锁定预测</span><div class="score-number">${predictions.length}/4</div></article>
+        <article class="score-card"><span class="badge">赛果版本</span><div class="score-number">${state.actualResultVersions.length}</div></article>
+        <article class="score-card"><span class="badge">满分</span><div class="score-number">1000</div></article>
       </section>
       <section>
         ${leaderboard
@@ -1246,20 +1264,20 @@ function renderLeaderboard() {
           <article class="leaderboard-row">
             <div class="leaderboard-main">
               <strong>#${index + 1}</strong>
-              <div><strong>${escapeHtml(score.displayName)}</strong>${score.invariants.length ? `<span class="badge warn">check invariants</span>` : ""}</div>
-              <div><div class="score-number">${score.finalScore}</div><div class="score-small">total</div></div>
-              <div><div class="score-small">${score.groupStageScore.total}</div><div class="score-small">group</div></div>
-              <div><div class="score-small">${score.knockoutOriginalScore.total}</div><div class="score-small">knockout</div></div>
-              <div><div class="score-small">0</div><div class="score-small">bonus</div></div>
+              <div><strong>${escapeHtml(score.displayName)}</strong>${score.invariants.length ? `<span class="badge warn">需要检查</span>` : ""}</div>
+              <div><div class="score-number">${score.finalScore}</div><div class="score-small">总分</div></div>
+              <div><div class="score-small">${score.groupStageScore.total}</div><div class="score-small">小组赛</div></div>
+              <div><div class="score-small">${score.knockoutOriginalScore.total}</div><div class="score-small">淘汰赛</div></div>
+              <div><div class="score-small">0</div><div class="score-small">额外</div></div>
             </div>
             <details>
-              <summary>Score breakdown</summary>
+              <summary>计分明细</summary>
               <div class="score-grid">
-                <div class="score-card"><h3>Group stage</h3><p>Rank ${score.groupStageScore.teamRankScore} · top two ${score.groupStageScore.topTwoIdentityScore} · winners ${score.groupStageScore.groupWinnerBonusScore} · third ${score.groupStageScore.bestThirdScore}</p></div>
-                <div class="score-card"><h3>Knockout</h3><p>Progress ${score.knockoutOriginalScore.progressScore} · path ${score.knockoutOriginalScore.pathPositionScore}</p></div>
+                <div class="score-card"><h3>小组赛</h3><p>排名 ${score.groupStageScore.teamRankScore} · 前二 ${score.groupStageScore.topTwoIdentityScore} · 小组第一 ${score.groupStageScore.groupWinnerBonusScore} · 小组第三 ${score.groupStageScore.bestThirdScore}</p></div>
+                <div class="score-card"><h3>淘汰赛</h3><p>晋级 ${score.knockoutOriginalScore.progressScore} · 路径 ${score.knockoutOriginalScore.pathPositionScore}</p></div>
               </div>
               <table class="event-table">
-                <thead><tr><th>Rule</th><th>Subject</th><th>Points</th><th>Explanation</th></tr></thead>
+                <thead><tr><th>规则</th><th>对象</th><th>分数</th><th>说明</th></tr></thead>
                 <tbody>${score.events.map((event) => `<tr><td>${event.ruleId}</td><td>${event.subject}</td><td>${event.points}/${event.maxPoints}</td><td>${escapeHtml(event.explanation)}</td></tr>`).join("")}</tbody>
               </table>
             </details>
@@ -1271,13 +1289,38 @@ function renderLeaderboard() {
   `;
 }
 
+function renderRules() {
+  return `
+    <div class="page-shell">
+      ${renderPageTitle("计分说明", "1000 分规则", "满分 1000 分，小组赛 500 分，淘汰赛 500 分。所有项目都使用整数计分。")}
+      <section class="panel">
+        <h2>小组赛：500 分</h2>
+        <div class="score-grid">
+          <article class="score-card"><h3>小组排名</h3><p>48 支球队，每队排名完全正确 5 分，相差一名 1 分，最多 240 分。</p></article>
+          <article class="score-card"><h3>小组前二</h3><p>预测的前二球队实际进入前二，每队 3 分，最多 72 分。</p></article>
+          <article class="score-card"><h3>小组第一</h3><p>每个小组第一完全正确 4 分，12 组最多 48 分。</p></article>
+          <article class="score-card"><h3>小组第三</h3><p>晋级第三名每队 10 分，淘汰第三名每队 5 分，最好的第三名 20 分，最后一个晋级第三名 20 分，最多 140 分。</p></article>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>淘汰赛：500 分</h2>
+        <div class="score-grid">
+          <article class="score-card"><h3>晋级结果</h3><p>进入 R16 每队 2 分，QF 每队 8 分，SF 每队 16 分，决赛每队 25 分，最多 210 分。</p></article>
+          <article class="score-card"><h3>领奖台</h3><p>冠军 75 分，亚军 35 分，季军 40 分，最多 150 分。</p></article>
+          <article class="score-card"><h3>路径位置</h3><p>对应场次胜者正确：R32 每场 3 分，R16 每场 5 分，QF 每场 7 分，SF 每场 10 分，三四名决赛 4 分，最多 140 分。</p></article>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 function renderPageTitle(eyebrow, title, copy) {
   return `
     <div class="page-title">
       <div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p>${copy}</p></div>
       <div class="io-row">
-        <button class="secondary-button" id="export-state" type="button">Export JSON</button>
-        <label class="secondary-button file-button">Import JSON<input id="import-state" type="file" accept="application/json" /></label>
+        <button class="secondary-button" id="export-state" type="button">导出 JSON</button>
+        <label class="secondary-button file-button">导入 JSON<input id="import-state" type="file" accept="application/json" /></label>
       </div>
     </div>
   `;
@@ -1285,21 +1328,20 @@ function renderPageTitle(eyebrow, title, copy) {
 
 function renderUserTabs() {
   return `<div class="user-tabs">${state.users
-    .map((user) => `<button type="button" class="${user.id === activeUserId ? "active" : ""}" data-user="${user.id}">${escapeHtml(user.displayName)}${state.lockedPredictions[user.id] ? " · locked" : ""}</button>`)
+    .map((user) => `<button type="button" class="${user.id === activeUserId ? "active" : ""}" data-user="${user.id}">${escapeHtml(user.displayName)}${state.lockedPredictions[user.id] ? " · 已锁定" : ""}</button>`)
     .join("")}</div>`;
 }
 
 function renderGroupCard(rankings, group, action) {
   return `
     <article class="group-card">
-      <h3>Group ${group}</h3>
+      <h3>小组 ${group}</h3>
       <div class="rank-list" data-rank-list="${action}" data-group="${group}">
         ${rankings[group]
           .map(
             (teamId, index) => `
-            <div class="rank-row draggable-rank" draggable="true" data-action="${action}" data-group="${group}" data-index="${index}" data-team="${teamId}" aria-label="Drag ${teamId} to reorder Group ${group}">
+            <div class="rank-row draggable-rank" draggable="true" data-action="${action}" data-group="${group}" data-index="${index}" data-team="${teamId}" aria-label="拖动 ${teamId} 调整小组 ${group} 排名">
               <span class="drag-handle" aria-hidden="true">⋮⋮</span>
-              <span class="rank-number">${index + 1}</span>
               ${teamPill(teamId)}
             </div>`,
           )
@@ -1313,10 +1355,10 @@ function renderThirdList(entries, action) {
   return `<div class="third-list">${entries
     .map(
       (entry, index) => `
-      <div class="${index < 8 ? "third-row qualifies draggable-third" : "third-row draggable-third"}" draggable="true" data-action="${action}" data-index="${index}" aria-label="Drag ${entry.teamId} to reorder third-place list">
+      <div class="${index < 8 ? "third-row qualifies draggable-third" : "third-row draggable-third"}" draggable="true" data-action="${action}" data-index="${index}" aria-label="拖动 ${entry.teamId} 调整小组第三顺序">
         <span class="drag-handle" aria-hidden="true">⋮⋮</span>
-        <span class="rank-number">${index + 1}</span>
-        <span class="third-team-line">${teamPill(entry.teamId)} <span class="badge">3${entry.group}</span></span>
+        <span class="third-group-letter">${entry.group}</span>
+        <span class="third-team-line">${teamPill(entry.teamId)}</span>
       </div>`,
     )
     .join("")}</div>`;
@@ -1358,39 +1400,96 @@ function renderBracket(bracket, winnersByMatchNo, action) {
     { matchNo: 102, col: 6, row: 1, span: 16, side: "right", round: "SF" },
   ];
   const labels = [
-    { text: "Round of 32", col: 1 },
-    { text: "Round of 16", col: 2 },
-    { text: "Quarterfinal", col: 3 },
-    { text: "Semifinal", col: 4 },
-    { text: "Final", col: 5 },
-    { text: "Semifinal", col: 6 },
-    { text: "Quarterfinal", col: 7 },
-    { text: "Round of 16", col: 8 },
-    { text: "Round of 32", col: 9 },
+    { text: "32 强", col: 1 },
+    { text: "16 强", col: 2 },
+    { text: "8 强", col: 3 },
+    { text: "半决赛", col: 4 },
+    { text: "决赛 / 三四名", col: 5 },
+    { text: "半决赛", col: 6 },
+    { text: "8 强", col: 7 },
+    { text: "16 强", col: 8 },
+    { text: "32 强", col: 9 },
   ];
+  const final = { matchNo: 104, col: 5, row: 5, span: 6, side: "center", round: "FINAL" };
+  const thirdPlace = { matchNo: 103, col: 5, row: 12, span: 4, side: "center", round: "THIRD_PLACE" };
+  const slots = [...left, ...right, final, thirdPlace];
   return `
-    <div class="bracket-tree" aria-label="Knockout bracket tree">
+    <div class="bracket-tree" aria-label="淘汰赛树">
+      ${renderBracketLines(winnersByMatchNo)}
       ${labels.map((label) => `<div class="bracket-label" style="grid-column:${label.col};">${label.text}</div>`).join("")}
-      ${[...left, ...right].map((slot) => renderBracketNode(bracket.matches[slot.matchNo], winnersByMatchNo, action, slot)).join("")}
-      ${renderBracketNode(bracket.matches[104], winnersByMatchNo, action, { matchNo: 104, col: 5, row: 1, span: 16, side: "center", round: "FINAL" })}
+      ${slots.map((slot) => renderBracketNode(bracket.matches[slot.matchNo], winnersByMatchNo, action, slot)).join("")}
     </div>`;
 }
 
 function renderBracketNode(match, winnersByMatchNo, action, slot) {
   const winner = winnersByMatchNo[match.matchNo];
-  return `<article class="match-card bracket-node ${slot.side} round-${slot.round.toLowerCase()}" style="grid-column:${slot.col}; grid-row:${slot.row + 1} / span ${slot.span};">
-    <div class="match-topline"><span>${slot.round}</span><span>M${match.matchNo}</span></div>
+  return `<article class="match-card bracket-node ${slot.side} round-${slot.round.toLowerCase()}${winner ? " has-winner" : ""}" data-match-node="${match.matchNo}" style="grid-column:${slot.col}; grid-row:${slot.row + 1} / span ${slot.span};" aria-label="${slot.round} 第 ${match.matchNo} 场">
     ${renderTeamChoice(action, match, match.sideA, winner)}
     ${renderTeamChoice(action, match, match.sideB, winner)}
   </article>`;
 }
 
+function renderBracketLines(winnersByMatchNo) {
+  const paths = KNOCKOUT_TEMPLATES.flatMap((match) =>
+    [match.sideA, match.sideB]
+      .filter((side) => side.type === "winnerOf" || side.type === "loserOf")
+      .map((side) => ({ from: side.matchNo, to: match.matchNo })),
+  )
+    .map(({ from, to }) => {
+      const active = winnersByMatchNo[from] ? " active" : "";
+      return `<path class="bracket-line${active}" data-from="${from}" data-to="${to}" />`;
+    })
+    .join("");
+
+  return `<svg class="bracket-lines" aria-hidden="true">${paths}</svg>`;
+}
+
+function scheduleBracketLinePositioning() {
+  positionBracketLines();
+  if (typeof requestAnimationFrame === "function") {
+    cancelAnimationFrame(bracketLineFrame);
+    bracketLineFrame = requestAnimationFrame(positionBracketLines);
+  }
+  setTimeout(positionBracketLines, 50);
+}
+
+function positionBracketLines() {
+  document.querySelectorAll(".bracket-tree").forEach((tree) => {
+    const svg = tree.querySelector(".bracket-lines");
+    if (!svg) return;
+    const treeRect = tree.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${treeRect.width} ${treeRect.height}`);
+
+    svg.querySelectorAll(".bracket-line").forEach((path) => {
+      const fromNode = tree.querySelector(`[data-match-node="${path.dataset.from}"]`);
+      const toNode = tree.querySelector(`[data-match-node="${path.dataset.to}"]`);
+      if (!fromNode || !toNode) return;
+      path.setAttribute("d", bracketConnectorPath(fromNode, toNode, treeRect));
+    });
+  });
+}
+
+function bracketConnectorPath(fromNode, toNode, treeRect) {
+  const fromRect = fromNode.getBoundingClientRect();
+  const toRect = toNode.getBoundingClientRect();
+  const fromCenterX = fromRect.left + fromRect.width / 2;
+  const toCenterX = toRect.left + toRect.width / 2;
+  const leftToRight = fromCenterX < toCenterX;
+  const fromX = (leftToRight ? fromRect.right : fromRect.left) - treeRect.left;
+  const toX = (leftToRight ? toRect.left : toRect.right) - treeRect.left;
+  const fromY = fromRect.top + fromRect.height / 2 - treeRect.top;
+  const toY = toRect.top + toRect.height / 2 - treeRect.top;
+  const midX = fromX + (toX - fromX) / 2;
+  return `M ${fromX} ${fromY} H ${midX} V ${toY} H ${toX}`;
+}
+
 function renderTeamChoice(action, match, teamId, winner) {
-  return `<button type="button" class="${winner === teamId ? "team-choice selected" : "team-choice"}" data-action="${action}" data-match="${match.matchNo}" data-team="${teamId ?? ""}" ${teamId ? "" : "disabled"}>${teamPill(teamId)}</button>`;
+  const selected = Boolean(teamId && winner === teamId);
+  return `<button type="button" class="${selected ? "team-choice selected" : "team-choice"}" data-action="${action}" data-match="${match.matchNo}" data-team="${teamId ?? ""}" ${teamId ? "" : "disabled"}>${teamPill(teamId)}</button>`;
 }
 
 function teamPill(teamId) {
-  if (!teamId) return `<span class="team-pill muted">TBD</span>`;
+  if (!teamId) return `<span class="team-pill muted">待定</span>`;
   const flagCode = TEAM_FLAG_CODES[teamId];
   const flag = flagCode
     ? `<img class="flag" src="https://flagcdn.com/${flagCode}.svg" alt="" loading="lazy" />`
@@ -1419,7 +1518,7 @@ function bindCommon() {
     if (!file) return;
     const parsed = JSON.parse(await file.text());
     if (parsed.app !== "world-cup-2026-predictor" || parsed.schemaVersion !== 1) {
-      showErrors(["Import file is not compatible."]);
+      showErrors(["导入文件不兼容。"]);
       return;
     }
     state = parsed.state;
@@ -1594,17 +1693,40 @@ function reorder(items, fromIndex, toIndex) {
 function showErrors(errors) {
   const target = document.querySelector("#errors");
   if (!target) return;
-  target.innerHTML = `<div class="error-list"><strong>Fix these items:</strong><ul>${errors.map((error) => `<li>${escapeHtml(error)}</li>`).join("")}</ul></div>`;
+  target.innerHTML = `<div class="error-list"><strong>请先修复这些项目：</strong><ul>${errors.map((error) => `<li>${escapeHtml(error)}</li>`).join("")}</ul></div>`;
 }
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
-    return { ...createInitialState(), ...JSON.parse(raw) };
+    const initial = createInitialState();
+    const parsed = JSON.parse(raw);
+    return migrateDefaultDisplayNames({
+      ...initial,
+      ...parsed,
+      drafts: { ...initial.drafts, ...(parsed.drafts ?? {}) },
+      lockedPredictions: parsed.lockedPredictions ?? {},
+      predictionVersions: parsed.predictionVersions ?? [],
+      actualResultVersions: parsed.actualResultVersions ?? [],
+    });
   } catch {
     return createInitialState();
   }
+}
+
+function migrateDefaultDisplayNames(savedState) {
+  const defaultNameById = Object.fromEntries(DEFAULT_USERS.map((user) => [user.id, user.displayName]));
+  const shouldMigrate = (id, displayName) => !displayName || displayName === LEGACY_DEFAULT_DISPLAY_NAMES[id];
+  const nextName = (id, displayName) => (shouldMigrate(id, displayName) ? defaultNameById[id] ?? displayName : displayName);
+  const users = savedState.users.map((user) => ({ ...user, displayName: nextName(user.id, user.displayName) }));
+  const drafts = Object.fromEntries(
+    Object.entries(savedState.drafts).map(([id, draft]) => [id, { ...draft, displayName: nextName(id, draft.displayName) }]),
+  );
+  const lockedPredictions = Object.fromEntries(
+    Object.entries(savedState.lockedPredictions).map(([id, prediction]) => [id, { ...prediction, displayName: nextName(id, prediction.displayName) }]),
+  );
+  return { ...savedState, users, drafts, lockedPredictions };
 }
 
 function saveState() {
