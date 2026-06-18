@@ -99,6 +99,7 @@ export type BracketSnapshot = {
   matches: Record<number, ResolvedMatch>;
   champion?: string;
   runnerUp?: string;
+  thirdPlace?: string;
 };
 
 export type RulesetVersions = {

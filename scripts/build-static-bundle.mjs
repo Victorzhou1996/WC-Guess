@@ -9,7 +9,7 @@ const files = [
 
 function stripModuleSyntax(source) {
   return source
-    .replace(/import[\s\S]*?from\s+"[^"]+";\n/g, "")
+    .replace(/import[\s\S]*?from\s+"[^"]+";\r?\n/g, "")
     .replace(/export\s+(const|let|var|function|class)\s+/g, "$1 ")
     .replace(/export\s+\{[\s\S]*?\};\n?/g, "");
 }

@@ -24,8 +24,8 @@ Direct `file://` opening is not recommended because the app uses ES modules.
 2. Select one of the four player tabs.
 3. Move teams up/down in each group until the predicted final ranking is correct.
 4. Move the 12 third-place teams into strict order. The top 8 advance.
-5. Pick every knockout winner through the final.
-6. Click `Lock prediction`.
+5. Pick every knockout winner, including the M103 third-place playoff and M104 final.
+6. Click `提交并锁定预测`.
 
 Locking stores an immutable snapshot with:
 
@@ -46,7 +46,7 @@ Locking again creates a new version, so pre-deadline edits remain auditable.
 3. Enter official third-place order.
 4. Pick actual knockout winners as matches complete.
 5. Add an optional correction note.
-6. Click `Save actual version`.
+6. Click `保存真实赛果版本`.
 
 Every save creates a new actual result version. Score recalculation uses the latest saved actual result and never mutates locked predictions.
 
@@ -63,16 +63,16 @@ finalScore = groupStageScore + knockoutOriginalScore
 Maximum score:
 
 ```text
-400 + 500 = 900
+500 + 500 = 1000
 ```
 
 Each player row can be expanded to see the `ScoreEvent` rows that explain each awarded or missed point.
 
 ## Backup And Transfer
 
-Use `Export JSON` to save all users, drafts, locked predictions, versions, and actual results.
+Use `导出 JSON` to save all users, drafts, locked predictions, versions, and actual results.
 
-Use `Import JSON` to restore the state in another browser or after clearing local storage.
+Use `导入 JSON` to restore the state in another browser or after clearing local storage.
 
 ## ST Simulator
 

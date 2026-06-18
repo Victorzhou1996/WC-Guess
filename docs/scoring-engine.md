@@ -36,7 +36,7 @@ Category totals are aggregated from `ScoreEvent[]`.
 
 ## Invariants
 
-- Group score must not exceed 400.
+- Group score must not exceed 500.
 - Knockout original score must not exceed 500.
-- MVP total must not exceed 900.
+- MVP total must not exceed 1000.
 - Bonus remains zero in MVP.

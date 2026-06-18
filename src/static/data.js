@@ -118,7 +118,7 @@ export const TEAM_FLAG_CODES = {
 };
 
 export const DATA_VERSIONS = {
-  rulesetVersion: "mvp-2026-base-900-v1",
+  rulesetVersion: "mvp-2026-base-1000-v1",
   teamsVersion: "2026-groups-from-spec-v1",
   bracketTemplateVersion: "fifa-2026-match-template-v1",
   thirdPlaceMatrixVersion: "annex-c-static-v1",
@@ -166,4 +166,4 @@ export const KNOCKOUT_TEMPLATES = [
   { matchNo: 104, round: "FINAL", sideA: { type: "winnerOf", matchNo: 101 }, sideB: { type: "winnerOf", matchNo: 102 } },
 ];
 
-export const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.filter((match) => match.matchNo !== 103).map((match) => match.matchNo);
+export const SCORING_MATCH_NOS = KNOCKOUT_TEMPLATES.map((match) => match.matchNo);

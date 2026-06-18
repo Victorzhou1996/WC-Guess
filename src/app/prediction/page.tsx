@@ -25,7 +25,7 @@ export default function PredictionPage() {
     [draft],
   );
 
-  if (!ready || !draft || !snapshot) return <div className="page-shell">Loading...</div>;
+  if (!ready || !draft || !snapshot) return <div className="page-shell">加载中...</div>;
 
   function updateDraft(nextDraft: PredictionDraft) {
     setErrors([]);
@@ -85,31 +85,31 @@ export default function PredictionPage() {
     <div className="page-shell">
       <div className="page-title">
         <div>
-          <p className="eyebrow">Prediction entry</p>
-          <h1>Submit and lock predictions</h1>
-          <p>Use one tab per player. Changing group or third-place order clears downstream knockout picks so the bracket stays legal.</p>
+          <p className="eyebrow">预测提交</p>
+          <h1>提交并锁定预测</h1>
+          <p>每名玩家使用一个标签页。调整小组排名或小组第三顺序后，后续淘汰赛选择会自动清空，保证路径合法。</p>
         </div>
         <ImportExport state={state} setState={setState} />
       </div>
 
-      <div className="user-tabs" role="tablist" aria-label="Players">
+      <div className="user-tabs" role="tablist" aria-label="玩家">
         {state.users.map((user) => (
           <button key={user.id} type="button" className={user.id === activeUserId ? "active" : ""} onClick={() => setActiveUserId(user.id)}>
             {user.displayName}
-            {state.lockedPredictions[user.id] ? " · locked" : ""}
+            {state.lockedPredictions[user.id] ? " · 已锁定" : ""}
           </button>
         ))}
       </div>
 
       {locked && (
         <div className="notice">
-          Locked snapshot: version {locked.version}, hash {locked.predictionHash}. Locking again before the real deadline creates a new immutable version.
+          已锁定第 {locked.version} 版，哈希 {locked.predictionHash}。截止前再次锁定会生成新的不可变版本。
         </div>
       )}
 
       {errors.length > 0 && (
         <div className="error-list">
-          <strong>Fix before locking:</strong>
+          <strong>请先修复这些项目：</strong>
           <ul>
             {errors.map((error) => (
               <li key={error}>{error}</li>
@@ -119,11 +119,11 @@ export default function PredictionPage() {
       )}
 
       <section className="panel">
-        <h2>1. Group rankings</h2>
+        <h2>1. 小组排名</h2>
         <div className="group-grid">
           {GROUP_LETTERS.map((group) => (
             <article className="group-card" key={group}>
-              <h3>Group {group}</h3>
+              <h3>小组 {group}</h3>
               {draft.groupRankings[group].map((teamId, index) => (
                 <div className="rank-row" key={teamId}>
                   <span className="rank-number">{index + 1}</span>
@@ -142,23 +142,23 @@ export default function PredictionPage() {
       </section>
 
       <section className="panel">
-        <h2>2. Best third-place order</h2>
+        <h2>2. 最佳小组第三顺序</h2>
         <ThirdPlaceEditor entries={draft.thirdPlaceOrder} onMove={moveThird} />
       </section>
 
       <section className="panel">
-        <h2>3. Knockout bracket</h2>
+        <h2>3. 淘汰赛和三四名决赛</h2>
         <BracketPicker snapshot={snapshot} winnersByMatchNo={draft.winnersByMatchNo} onChange={(winnersByMatchNo) => updateDraft({ ...draft, winnersByMatchNo })} />
       </section>
 
       <div className="actions">
         <button type="button" className="secondary-button" onClick={() => updateDraft({ ...draft })}>
           <Save size={16} />
-          Save draft
+          保存草稿
         </button>
         <button type="button" className="primary-button" onClick={submitLock}>
           <Lock size={16} />
-          Lock prediction
+          提交并锁定预测
         </button>
       </div>
     </div>
@@ -172,7 +172,7 @@ function ThirdPlaceEditor({ entries, onMove }: { entries: ThirdPlaceEntry[]; onM
         <div className={index < 8 ? "third-row qualifies" : "third-row"} key={entry.group}>
           <span className="rank-number">{index + 1}</span>
           <span>
-            <TeamPill teamId={entry.teamId} /> <span className="badge">3{entry.group}</span> {index < 8 ? <span className="badge good">advances</span> : <span className="badge">out</span>}
+            <TeamPill teamId={entry.teamId} /> <span className="badge">3{entry.group}</span> {index < 8 ? <span className="badge good">晋级</span> : <span className="badge">淘汰</span>}
           </span>
           <MoveControls onUp={() => onMove(index, -1)} onDown={() => onMove(index, 1)} disabledUp={index === 0} disabledDown={index === entries.length - 1} />
         </div>

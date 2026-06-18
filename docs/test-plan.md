@@ -10,9 +10,9 @@ Covered now:
 
 - Matrix has 495 rows.
 - Matrix sample rows `EFGHIJKL` and `ABCDEFGH`.
-- Perfect group prediction = 400.
+- Perfect group prediction = 500.
 - Perfect knockout original prediction = 500.
-- Perfect base prediction = 900.
+- Perfect base prediction = 1000.
 - R16 fixed path examples.
 - Locked prediction and actual result structures can be generated.
 

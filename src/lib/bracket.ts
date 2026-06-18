@@ -9,7 +9,6 @@ import type {
   ResolvedMatch,
   Round,
   SlotRef,
-  StageSets,
   ThirdAssignment,
   ThirdPlaceEntry,
 } from "@/types/tournament";
@@ -21,6 +20,7 @@ type StageSets = {
   FINAL: Set<string>;
   CHAMPION?: string;
   RUNNER_UP?: string;
+  THIRD_PLACE?: string;
 };
 
 export function buildThirdPlaceOrder(groupRankings: GroupRankings): ThirdPlaceEntry[] {
@@ -43,7 +43,7 @@ export function getThirdAssignment(thirdPlaceOrder: ThirdPlaceEntry[]): ThirdAss
   const assignment = BEST_THIRD_MATRIX[key];
 
   if (!assignment) {
-    throw new Error(`Missing third-place matrix for ${key}`);
+    throw new Error(`缺少 ${key} 对应的小组第三矩阵。`);
   }
 
   return assignment;
@@ -95,8 +95,9 @@ export function buildFullBracketFromWinners(
   const final = matches[FINAL_MATCH.matchNo];
   const champion = winnersByMatchNo[104];
   const runnerUp = champion && final ? (final.sideA === champion ? final.sideB : final.sideA) : undefined;
+  const thirdPlace = winnersByMatchNo[103];
 
-  return { matches, champion, runnerUp };
+  return { matches, champion, runnerUp, thirdPlace };
 }
 
 export function resolveSlot(
@@ -138,6 +139,7 @@ export function deriveStageSets(bracket: BracketSnapshot): StageSets {
   const champion = bracket.matches[104]?.predictedWinner ?? bracket.matches[104]?.actualWinner ?? bracket.champion;
   const final = bracket.matches[104];
   const runnerUp = bracket.runnerUp ?? (champion && final ? (final.sideA === champion ? final.sideB : final.sideA) : undefined);
+  const thirdPlace = bracket.matches[103]?.predictedWinner ?? bracket.matches[103]?.actualWinner ?? bracket.thirdPlace;
 
   return {
     R16: winners(range(73, 88)),
@@ -146,6 +148,7 @@ export function deriveStageSets(bracket: BracketSnapshot): StageSets {
     FINAL: winners([101, 102]),
     CHAMPION: champion,
     RUNNER_UP: runnerUp,
+    THIRD_PLACE: thirdPlace,
   };
 }
 
@@ -192,7 +195,7 @@ export function clearDownstreamWinners(winnersByMatchNo: Record<number, string>,
 export function validateWinnerForMatch(match: ResolvedMatch, winner?: string): string | undefined {
   if (!winner) return undefined;
   if (winner !== match.sideA && winner !== match.sideB) {
-    return `M${match.matchNo}: winner ${winner} is not one of ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"}`;
+    return `M${match.matchNo}: ${winner} 不在 ${match.sideA ?? "TBD"} / ${match.sideB ?? "TBD"} 中。`;
   }
   return undefined;
 }

@@ -6,7 +6,7 @@ import { buildLeaderboard } from "@/lib/leaderboard";
 
 export default function LeaderboardPage() {
   const { state, setState, ready } = useAppState();
-  if (!ready) return <div className="page-shell">Loading...</div>;
+  if (!ready) return <div className="page-shell">加载中...</div>;
 
   const predictions = Object.values(state.lockedPredictions);
   const leaderboard = buildLeaderboard(predictions, state.actualResult);
@@ -15,28 +15,28 @@ export default function LeaderboardPage() {
     <div className="page-shell">
       <div className="page-title">
         <div>
-          <p className="eyebrow">Leaderboard</p>
-          <h1>Scores and breakdown</h1>
-          <p>Final MVP score is group stage plus original knockout score. Bonus, betting, buy-in, and route adoption are held at zero for this version.</p>
+          <p className="eyebrow">排行榜</p>
+          <h1>分数和明细</h1>
+          <p>最终得分由小组赛和淘汰赛组成。本版本不计算额外奖金、下注或买入。</p>
         </div>
         <ImportExport state={state} setState={setState} />
       </div>
 
-      {!state.actualResult && <div className="notice">No actual result has been saved yet. Use Admin to enter results before scoring.</div>}
-      {predictions.length === 0 && <div className="notice">No locked predictions yet. Use Prediction to lock at least one player snapshot.</div>}
+      {!state.actualResult && <div className="notice">还没有保存真实赛果。请先到“录入赛果”页面保存赛果后再计分。</div>}
+      {predictions.length === 0 && <div className="notice">还没有锁定预测。请先到“提交预测”页面锁定至少一名玩家的预测。</div>}
 
       <section className="score-grid">
         <article className="score-card">
-          <span className="badge">locked predictions</span>
+          <span className="badge">已锁定预测</span>
           <div className="score-number">{predictions.length}/4</div>
         </article>
         <article className="score-card">
-          <span className="badge">actual versions</span>
+          <span className="badge">赛果版本</span>
           <div className="score-number">{state.actualResultVersions.length}</div>
         </article>
         <article className="score-card">
-          <span className="badge">MVP max</span>
-          <div className="score-number">900</div>
+          <span className="badge">满分</span>
+          <div className="score-number">1000</div>
         </article>
       </section>
 
@@ -47,44 +47,44 @@ export default function LeaderboardPage() {
               <strong>#{index + 1}</strong>
               <div>
                 <strong>{score.displayName}</strong>
-                {score.invariants.length > 0 && <span className="badge warn">check invariants</span>}
+                {score.invariants.length > 0 && <span className="badge warn">需要检查</span>}
               </div>
               <div>
                 <div className="score-number">{score.finalScore}</div>
-                <div className="score-small">total</div>
+                <div className="score-small">总分</div>
               </div>
               <div>
                 <div className="score-small">{score.groupStageScore.total}</div>
-                <div className="score-small">group</div>
+                <div className="score-small">小组赛</div>
               </div>
               <div>
                 <div className="score-small">{score.knockoutOriginalScore.total}</div>
-                <div className="score-small">knockout</div>
+                <div className="score-small">淘汰赛</div>
               </div>
               <div>
                 <div className="score-small">0</div>
-                <div className="score-small">bonus</div>
+                <div className="score-small">额外</div>
               </div>
             </div>
             <details>
-              <summary>Score breakdown</summary>
+              <summary>计分明细</summary>
               <div className="score-grid">
                 <div className="score-card">
-                  <h3>Group stage</h3>
-                  <p>Rank {score.groupStageScore.teamRankScore} · top two {score.groupStageScore.topTwoIdentityScore} · winners {score.groupStageScore.groupWinnerBonusScore} · third {score.groupStageScore.bestThirdScore}</p>
+                  <h3>小组赛</h3>
+                  <p>排名 {score.groupStageScore.teamRankScore} · 前二 {score.groupStageScore.topTwoIdentityScore} · 小组第一 {score.groupStageScore.groupWinnerBonusScore} · 小组第三 {score.groupStageScore.bestThirdScore}</p>
                 </div>
                 <div className="score-card">
-                  <h3>Knockout</h3>
-                  <p>Progress {score.knockoutOriginalScore.progressScore} · path {score.knockoutOriginalScore.pathPositionScore}</p>
+                  <h3>淘汰赛</h3>
+                  <p>晋级 {score.knockoutOriginalScore.progressScore} · 路径 {score.knockoutOriginalScore.pathPositionScore}</p>
                 </div>
               </div>
               <table className="event-table">
                 <thead>
                   <tr>
-                    <th>Rule</th>
-                    <th>Subject</th>
-                    <th>Points</th>
-                    <th>Explanation</th>
+                    <th>规则</th>
+                    <th>对象</th>
+                    <th>分数</th>
+                    <th>说明</th>
                   </tr>
                 </thead>
                 <tbody>

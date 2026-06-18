@@ -17,7 +17,7 @@ describe("third-place matrix", () => {
 
 describe("group scoring", () => {
   it("scores rank differences", () => {
-    expect(scoreTeamRank(1, 1)).toBe(4);
+    expect(scoreTeamRank(1, 1)).toBe(5);
     expect(scoreTeamRank(2, 3)).toBe(1);
     expect(scoreTeamRank(1, 3)).toBe(0);
   });
@@ -41,8 +41,8 @@ describe("bracket paths", () => {
 });
 
 describe("prediction snapshots and scoring", () => {
-  it("scores a perfect base prediction as 900", () => {
-    const draft = makeDraft("u1", "Player 1", GROUPS);
+  it("scores a perfect base prediction as 1000", () => {
+    const draft = makeDraft("u1", "XM", GROUPS);
     draft.winnersByMatchNo = fillBracketByAlwaysPickingSideA(draft);
     expect(validateDraftForLock(draft)).toEqual([]);
 
@@ -54,15 +54,15 @@ describe("prediction snapshots and scoring", () => {
     });
 
     const score = calculateFinalScore(prediction, actual);
-    expect(score.groupStageScore.total).toBe(400);
+    expect(score.groupStageScore.total).toBe(500);
     expect(score.knockoutOriginalScore.total).toBe(500);
-    expect(score.finalScore).toBe(900);
+    expect(score.finalScore).toBe(1000);
     expect(score.invariants).toEqual([]);
     expect(score.events.some((event) => event.points === 0)).toBe(true);
   });
 
   it("creates immutable-looking versioned snapshots and result corrections", () => {
-    const draft = makeDraft("u1", "Player 1", GROUPS);
+    const draft = makeDraft("u1", "XM", GROUPS);
     draft.winnersByMatchNo = fillBracketByAlwaysPickingSideA(draft);
     const locked1 = lockPrediction(draft);
     const locked2 = lockPrediction(draft, locked1.prediction.version);
@@ -92,7 +92,7 @@ describe("prediction snapshots and scoring", () => {
 
 function fillBracketByAlwaysPickingSideA(draft: ReturnType<typeof makeDraft>): Record<number, string> {
   const winners: Record<number, string> = {};
-  for (const matchNo of [73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 104]) {
+  for (const matchNo of [73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104]) {
     const bracket = buildFullBracketFromWinners(draft.groupRankings, draft.thirdPlaceOrder, winners);
     const sideA = bracket.matches[matchNo].sideA;
     if (!sideA) throw new Error(`M${matchNo} sideA is unresolved`);
